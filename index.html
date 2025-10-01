@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D ASCII Object Viewer</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for a monospace look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto Mono', monospace;
+            background-color: #0c0a09; /* stone-950 */
+            color: #d1d5db; /* text-gray-300 */
+            overflow: hidden;
+        }
+        /* Custom scrollbar for the sidebar */
+        #controls-sidebar::-webkit-scrollbar { width: 8px; }
+        #controls-sidebar::-webkit-scrollbar-track { background: #1c1917; }
+        #controls-sidebar::-webkit-scrollbar-thumb { background: #44403c; border-radius: 4px; }
+        #controls-sidebar::-webkit-scrollbar-thumb:hover { background: #57534e; }
+
+        /* Custom file input button style */
+        input[type="file"]::file-selector-button {
+            background-color: #3f3f46; border: 1px solid #52525b;
+            color: #e5e7eb; padding: 0.5rem 1rem;
+            border-radius: 0.375rem; cursor: pointer; transition: background-color 0.2s;
+        }
+        input[type="file"]::file-selector-button:hover { background-color: #52525b; }
+
+        /* Custom range slider styles */
+        input[type="range"] {
+            -webkit-appearance: none; appearance: none;
+            width: 100%; height: 8px; background: #3f3f46;
+            border-radius: 4px; outline: none; opacity: 0.8; transition: opacity .2s;
+        }
+        input[type="range"]:hover { opacity: 1; }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none;
+            width: 20px; height: 20px; background: #34d399; /* emerald-400 */
+            cursor: pointer; border-radius: 50%;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px; height: 20px; background: #34d399;
+            cursor: pointer; border-radius: 50%;
+        }
+        /* Style for color inputs to make them visible */
+        input[type="color"] {
+            -webkit-appearance: none; -moz-appearance: none; appearance: none;
+            width: 2.5rem; height: 2.5rem; padding: 0;
+            border: none; border-radius: 0.5rem; cursor: pointer;
+            background-color: transparent;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch {
+            border: 2px solid #52525b;
+            border-radius: 0.5rem;
+        }
+        /* Accordion styles */
+        details > summary { list-style: none; }
+        details > summary::-webkit-details-marker { display: none; }
+        details summary .chevron { transition: transform 0.2s; }
+        details[open] summary .chevron { transform: rotate(90deg); }
+    </style>
+</head>
+<body class="w-full h-screen">
+
+    <!-- Collapsible Sidebar for Controls -->
+    <aside id="controls-sidebar" class="fixed top-0 left-0 h-full w-80 bg-stone-900/80 backdrop-blur-sm shadow-2xl z-20 p-6 transform transition-transform duration-300 ease-in-out flex flex-col overflow-y-auto">
+        <!-- Sidebar Header -->
+        <div class="pb-4 border-b border-stone-700/60">
+            <h1 class="text-2xl font-bold text-white">ASCII Viewer</h1>
+            <p class="text-xs text-gray-400 mt-1">Interactive 3D to ASCII Art Renderer</p>
+        </div>
+
+        <!-- Actions Section -->
+        <div class="py-4 border-b border-stone-700/60 space-y-3">
+             <label for="obj-uploader" class="w-full text-center px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg shadow-md hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:ring-offset-stone-900 transition-colors cursor-pointer block">
+                Load OBJ File
+             </label>
+             <input type="file" id="obj-uploader" accept=".obj" class="hidden">
+             <button id="copy-ascii-btn" class="w-full px-4 py-2 text-sm font-semibold text-white bg-sky-600 rounded-lg shadow-md hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 focus:ring-offset-stone-900 transition-colors">
+                Copy ASCII to Clipboard
+             </button>
+        </div>
+        
+        <!-- Accordion Controls -->
+        <div class="flex-grow space-y-1">
+            <!-- Display & Style Section -->
+            <details open class="py-2">
+                <summary class="flex items-center justify-between font-semibold text-gray-200 cursor-pointer py-2">
+                    <div class="flex items-center space-x-3">
+                        <span class="text-xl">👀</span>
+                        <span>Display & Style</span>
+                    </div>
+                    <svg class="w-5 h-5 text-gray-400 chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                </summary>
+                <div class="pt-4 pl-1 space-y-6">
+                    <div>
+                        <label for="ascii-resolution" class="block mb-2 text-sm font-semibold">Resolution (Font Size)</label>
+                        <input type="range" id="ascii-resolution" min="4" max="20" step="1" value="8">
+                    </div>
+                    <div>
+                        <label for="ascii-opacity" class="block mb-2 text-sm font-semibold">Opacity</label>
+                        <input type="range" id="ascii-opacity" min="0" max="1" step="0.01" value="1">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <label for="ascii-invert" class="text-sm font-semibold text-gray-300">Invert Brightness</label>
+                        <input type="checkbox" id="ascii-invert" class="w-5 h-5 rounded bg-stone-700 border-stone-600 text-emerald-500 focus:ring-emerald-500">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <label for="auto-rotate" class="text-sm font-semibold text-gray-300">Gentle Rotation</label>
+                        <input type="checkbox" id="auto-rotate" class="w-5 h-5 rounded bg-stone-700 border-stone-600 text-emerald-500 focus:ring-emerald-500" checked>
+                    </div>
+                </div>
+            </details>
+            
+            <!-- Character Set Section -->
+            <details class="py-2 border-t border-stone-700/60">
+                <summary class="flex items-center justify-between font-semibold text-gray-200 cursor-pointer py-2">
+                    <div class="flex items-center space-x-3">
+                       <span class="text-xl">🔡</span>
+                        <span>Character Set</span>
+                    </div>
+                    <svg class="w-5 h-5 text-gray-400 chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                </summary>
+                <div class="pt-4 pl-1 space-y-4">
+                    <div>
+                        <label for="ascii-ramp-preset" class="block mb-2 text-sm font-semibold">Presets</label>
+                        <select id="ascii-ramp-preset" class="w-full bg-stone-800 border border-stone-700 rounded-md text-sm p-2 focus:ring-emerald-500 focus:border-emerald-500">
+                            <option value="standard">Standard</option>
+                            <option value="detailed">Detailed</option>
+                            <option value="blocky">Blocky</option>
+                            <option value="binary">Binary</option>
+                            <option value="custom">Custom</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ascii-ramp" class="block mb-2 text-sm font-semibold">Active Ramp (Editable)</label>
+                        <textarea id="ascii-ramp" rows="2" class="w-full bg-stone-800 border border-stone-700 rounded-md text-sm p-2 focus:ring-emerald-500 focus:border-emerald-500"></textarea>
+                    </div>
+                </div>
+            </details>
+
+            <!-- Color Palette Section -->
+            <details class="py-2 border-t border-stone-700/60">
+                <summary class="flex items-center justify-between font-semibold text-gray-200 cursor-pointer py-2">
+                    <div class="flex items-center space-x-3">
+                        <span class="text-xl">🎨</span>
+                        <span>Color Palette</span>
+                    </div>
+                    <svg class="w-5 h-5 text-gray-400 chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                </summary>
+                <div class="pt-4 pl-1 space-y-4">
+                     <div>
+                        <label for="color-palette" class="block mb-2 text-sm font-semibold">Presets</label>
+                        <select id="color-palette" class="w-full bg-stone-800 border border-stone-700 rounded-md text-sm p-2 focus:ring-emerald-500 focus:border-emerald-500">
+                            <option value="emerald">Terminal Green</option>
+                            <option value="grayscale">Grayscale</option>
+                            <option value="vaporwave">Vaporwave</option>
+                            <option value="sepia">Sepia</option>
+                            <option value="matrix">Matrix</option>
+                            <option value="custom">Custom</option>
+                        </select>
+                    </div>
+                    <div id="palette-editor-container" class="p-3 bg-stone-800/50 rounded-lg space-y-3">
+                        <label class="block text-sm font-semibold">Edit Palette Gradient</label>
+                        <div id="palette-editor" class="flex flex-wrap items-center gap-2">
+                            <!-- Color pickers will be dynamically inserted here -->
+                        </div>
+                        <button id="add-color-stop" class="w-full mt-2 text-sm bg-stone-700 hover:bg-stone-600 p-2 rounded-md transition-colors">+ Add Color</button>
+                    </div>
+                </div>
+            </details>
+
+            <!-- Lighting Section -->
+            <details class="py-2 border-t border-stone-700/60">
+                 <summary class="flex items-center justify-between font-semibold text-gray-200 cursor-pointer py-2">
+                    <div class="flex items-center space-x-3">
+                        <span class="text-xl">💡</span>
+                        <span>Lighting</span>
+                    </div>
+                    <svg class="w-5 h-5 text-gray-400 chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                </summary>
+                <div class="pt-4 pl-1 space-y-4">
+                     <div class="grid grid-cols-2 gap-2 text-sm">
+                          <button id="preset-default" class="bg-stone-700 hover:bg-stone-600 p-2 rounded-md transition-colors">Default</button>
+                          <button id="preset-studio" class="bg-stone-700 hover:bg-stone-600 p-2 rounded-md transition-colors">Studio</button>
+                          <button id="preset-dramatic" class="bg-stone-700 hover:bg-stone-600 p-2 rounded-md transition-colors">Dramatic</button>
+                          <button id="preset-sunset" class="bg-stone-700 hover:bg-stone-600 p-2 rounded-md transition-colors">Sunset</button>
+                          <button id="preset-rimlight" class="bg-stone-700 hover:bg-stone-600 p-2 rounded-md transition-colors">Rim Light</button>
+                          <button id="preset-topdown" class="bg-stone-700 hover:bg-stone-600 p-2 rounded-md transition-colors">Top Down</button>
+                          <button id="preset-cyberpunk" class="bg-stone-700 hover:bg-stone-600 p-2 rounded-md transition-colors">Cyberpunk</button>
+                          <button id="preset-split" class="bg-stone-700 hover:bg-stone-600 p-2 rounded-md transition-colors">Split</button>
+                     </div>
+                    <div class="p-3 bg-stone-800/50 rounded-lg space-y-4">
+                        <h3 class="font-semibold text-sm text-gray-300">Light Rotation (Gimbal)</h3>
+                        <div>
+                            <label for="light-gimbal-y" class="block mb-2 text-xs">Horizontal (Y)</label>
+                            <input type="range" id="light-gimbal-y" min="-180" max="180" step="1" value="45">
+                        </div>
+                        <div>
+                            <label for="light-gimbal-x" class="block mb-2 text-xs">Vertical (X)</label>
+                            <input type="range" id="light-gimbal-x" min="-90" max="90" step="1" value="45">
+                        </div>
+                    </div>
+                     <div class="p-3 bg-stone-800/50 rounded-lg space-y-2">
+                          <h3 class="font-semibold text-sm text-emerald-400">Key Light</h3>
+                          <div>
+                               <label for="light1-intensity" class="block mb-1 text-xs">Intensity</label>
+                               <input type="range" id="light1-intensity" min="0" max="10" step="0.1" value="1.5">
+                          </div>
+                     </div>
+                     <div class="p-3 bg-stone-800/50 rounded-lg space-y-2">
+                          <h3 class="font-semibold text-sm text-cyan-400">Fill Light</h3>
+                          <div>
+                               <label for="light2-intensity" class="block mb-1 text-xs">Intensity</label>
+                               <input type="range" id="light2-intensity" min="0" max="10" step="0.1" value="0.5">
+                          </div>
+                     </div>
+                </div>
+            </details>
+        </div>
+    </aside>
+
+    <!-- Sidebar Toggle Button -->
+    <button id="sidebar-toggle" class="fixed top-4 left-4 z-30 p-2 rounded-md bg-stone-700/80 text-white hover:bg-stone-600/80 transition-all duration-300">
+        <svg id="icon-open" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+        <svg id="icon-close" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+    </button>
+    
+    <!-- Main content area for the viewer -->
+    <main class="w-full h-full relative cursor-move">
+        <canvas id="gl-canvas" class="absolute top-0 left-0 w-full h-full z-5"></canvas>
+        <div id="ascii-bg" class="absolute top-0 left-0 w-full h-full bg-stone-950 z-6 hidden"></div>
+        <canvas id="ascii-canvas" class="absolute top-0 left-0 w-full h-full z-10 pointer-events-none"></canvas>
+    </main>
+
+
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // --- GLOBAL VARIABLES ---
+        let scene, camera, renderer, controls, currentObject;
+        let light1, light2, ambientLight, lightGimbal;
+        let objLoader;
+        let ASCII_COLS = 120, ASCII_ROWS = 60;
+        let charSize = { w: 0, h: 0 };
+        let asciiRenderTarget;
+        let editablePalettes;
+        const paletteVectors = {};
+        let currentAsciiString = ''; // For copy-to-clipboard
+
+        let frameCount = 0;
+        const ASCII_RENDER_THROTTLE = 2;
+
+        // --- DOM ELEMENT CACHE ---
+        const mainElement = document.querySelector('main');
+        const glCanvas = document.getElementById('gl-canvas');
+        const asciiCanvas = document.getElementById('ascii-canvas');
+        const asciiBg = document.getElementById('ascii-bg');
+        const asciiCtx = asciiCanvas.getContext('2d');
+        const sidebar = document.getElementById('controls-sidebar'), toggleButton = document.getElementById('sidebar-toggle'), iconOpen = document.getElementById('icon-open'), iconClose = document.getElementById('icon-close');
+        const resolutionSlider = document.getElementById('ascii-resolution'), asciiRampInput = document.getElementById('ascii-ramp');
+        const asciiOpacitySlider = document.getElementById('ascii-opacity');
+        const rampPresetSelect = document.getElementById('ascii-ramp-preset');
+        const asciiInvertCheckbox = document.getElementById('ascii-invert'), colorPaletteSelect = document.getElementById('color-palette');
+        const autoRotateCheckbox = document.getElementById('auto-rotate');
+        const paletteEditor = document.getElementById('palette-editor');
+        const addColorStopBtn = document.getElementById('add-color-stop');
+        const fileInput = document.getElementById('obj-uploader');
+        const copyAsciiBtn = document.getElementById('copy-ascii-btn');
+        // Lighting UI elements
+        const light1ISlider = document.getElementById('light1-intensity');
+        const light2ISlider = document.getElementById('light2-intensity');
+        const gimbalYSlider = document.getElementById('light-gimbal-y');
+        const gimbalXSlider = document.getElementById('light-gimbal-x');
+        // Preset Buttons
+        const presetDefaultBtn = document.getElementById('preset-default'), presetStudioBtn = document.getElementById('preset-studio'), presetDramaticBtn = document.getElementById('preset-dramatic'), presetSunsetBtn = document.getElementById('preset-sunset');
+        const presetRimlightBtn = document.getElementById('preset-rimlight'), presetTopdownBtn = document.getElementById('preset-topdown'), presetCyberpunkBtn = document.getElementById('preset-cyberpunk'), presetSplitBtn = document.getElementById('preset-split');
+        
+        // --- CORE FUNCTIONS ---
+        function init() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, mainElement.clientWidth / mainElement.clientHeight, 0.1, 1000);
+            camera.position.z = 7;
+
+            renderer = new THREE.WebGLRenderer({ canvas: glCanvas, preserveDrawingBuffer: true, alpha: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            
+            asciiRenderTarget = new THREE.WebGLRenderTarget(1, 1);
+
+            controls = new THREE.OrbitControls(camera, mainElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+
+            ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+            scene.add(ambientLight);
+
+            lightGimbal = new THREE.Group();
+            scene.add(lightGimbal);
+
+            light1 = new THREE.DirectionalLight(0xffffff, 1.5);
+            light2 = new THREE.DirectionalLight(0x88ddff, 0.5);
+
+            light1.position.set(0, 0, 10);
+            light2.position.set(0, 5, -10);
+
+            lightGimbal.add(light1);
+            lightGimbal.add(light2);
+
+            objLoader = new THREE.OBJLoader();
+            objLoader.load(
+                '/obj/teapot.obj',
+                (object) => {
+                    processLoadedObject(object);
+                },
+                undefined,
+                (error) => {
+                    console.error('Could not load default teapot.obj, loading fallback object.', error);
+                    createDefaultObject(); // Fallback to the knot
+                }
+            );
+            
+            initUI();
+            onWindowResize();
+            animate();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+
+            // Add gentle rotation if enabled
+            if (autoRotateCheckbox.checked && currentObject) {
+                currentObject.rotation.y += 0.005;
+            }
+
+            // Always render the main 3D view first.
+            renderer.render(scene, camera);
+
+            // Then, always process the ASCII effect. The opacity slider on the canvas will control visibility.
+            renderer.setRenderTarget(asciiRenderTarget);
+            renderer.render(scene, camera);
+            renderer.setRenderTarget(null);
+
+            if (frameCount % ASCII_RENDER_THROTTLE === 0) {
+                renderAscii();
+            }
+            frameCount++;
+        }
+
+        function onWindowResize() {
+            const w = mainElement.clientWidth;
+            const h = mainElement.clientHeight;
+            
+            renderer.setSize(w, h);
+            asciiCanvas.width = w;
+            asciiCanvas.height = h;
+
+            // Always calculate grid and camera aspect for ASCII to prevent visual jumps when opacity changes.
+            charSize = measureCharSize();
+            if (charSize.w > 0 && charSize.h > 0) {
+                ASCII_COLS = Math.max(1, Math.floor(w / charSize.w));
+                ASCII_ROWS = Math.max(1, Math.floor(h / charSize.h));
+                asciiRenderTarget.setSize(ASCII_COLS, ASCII_ROWS);
+                
+                const asciiPixelWidth = ASCII_COLS * charSize.w;
+                const asciiPixelHeight = ASCII_ROWS * charSize.h;
+                camera.aspect = asciiPixelWidth / asciiPixelHeight;
+            }
+            
+            camera.updateProjectionMatrix();
+        }
+        
+        // --- UI INITIALIZATION ---
+        function initUI() {
+            toggleButton.addEventListener('click', () => {
+                sidebar.classList.toggle('-translate-x-full');
+                toggleButton.classList.toggle('translate-x-80');
+                iconOpen.classList.toggle('hidden');
+                iconClose.classList.toggle('hidden');
+            });
+            sidebar.classList.remove('-translate-x-full');
+            toggleButton.classList.add('translate-x-80');
+            iconOpen.classList.add('hidden');
+            iconClose.classList.remove('hidden');
+            
+            const RAMP_PRESETS = {
+                standard: " `.-':_,^=;><+!rc*/z?sLTv)J7(|Fi{C}fI31tlu[neoZ5Yxjya]2ESwqkP6h9d4VpOGbUAKXHm8RD#$Bg0MNWQ%&@",
+                detailed: " `.',:i1!Itofv|()[]{}?sxyz*#$@WM",
+                blocky: " ░▒▓█",
+                binary: " 01"
+            };
+            
+            // The asciiCanvas is now always active, its visibility is controlled by opacity.
+            scene.background = new THREE.Color(0x0c0a09);
+            asciiCanvas.hidden = false;
+
+            resolutionSlider.addEventListener('input', onWindowResize);
+            asciiOpacitySlider.addEventListener('input', (e) => {
+                const opacity = parseFloat(e.target.value);
+                asciiCanvas.style.opacity = opacity;
+                if (opacity >= 1) {
+                    asciiBg.classList.remove('hidden');
+                } else {
+                    asciiBg.classList.add('hidden');
+                }
+            });
+            // Set initial state for the background based on the slider's default value.
+            if (parseFloat(asciiOpacitySlider.value) >= 1) {
+                asciiBg.classList.remove('hidden');
+            }
+            asciiRampInput.value = RAMP_PRESETS.standard;
+            rampPresetSelect.value = 'standard';
+            rampPresetSelect.addEventListener('change', (e) => {
+                const selectedPreset = e.target.value;
+                if (selectedPreset !== 'custom') {
+                    asciiRampInput.value = RAMP_PRESETS[selectedPreset];
+                }
+            });
+            
+            const PALETTE_PRESETS = {
+                emerald: ['#000000', '#0a5d21', '#34d399'], grayscale: ['#000000', '#ffffff'],
+                vaporwave: ['#ff00ff', '#00ffff'], sepia: ['#2e2525', '#e0d8d8'],
+                matrix: ['#000000', '#00ff00'], custom: ['#000000', '#ff0000', '#ffffff']
+            };
+            editablePalettes = JSON.parse(JSON.stringify(PALETTE_PRESETS));
+
+            function buildColorPaletteVectors() {
+                function hexToRgb(hex) {
+                   if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) { return { r: 0, g: 0, b: 0 }; }
+                   return { r: parseInt(hex.slice(1, 3), 16), g: parseInt(hex.slice(3, 5), 16), b: parseInt(hex.slice(5, 7), 16) };
+                }
+                for (const key in editablePalettes) {
+                   paletteVectors[key] = editablePalettes[key].map(hex => hexToRgb(hex));
+                }
+            }
+            function populatePaletteEditor(paletteKey) {
+                paletteEditor.innerHTML = '';
+                const currentPalette = editablePalettes[paletteKey];
+                currentPalette.forEach((color, index) => {
+                    const colorWrapper = document.createElement('div');
+                    colorWrapper.className = 'relative';
+                    const colorInput = document.createElement('input');
+                    colorInput.type = 'color';
+                    colorInput.value = color;
+                    colorInput.addEventListener('input', (e) => {
+                        editablePalettes[paletteKey][index] = e.target.value;
+                        buildColorPaletteVectors();
+                    }, false);
+                    colorWrapper.appendChild(colorInput);
+                    if (currentPalette.length > 2) {
+                        const removeBtn = document.createElement('button');
+                        removeBtn.innerHTML = '&times;';
+                        removeBtn.className = "absolute -top-2 -right-2 w-5 h-5 text-xs bg-red-600 hover:bg-red-500 text-white rounded-full flex items-center justify-center cursor-pointer transition-colors";
+                        removeBtn.onclick = () => {
+                            editablePalettes[paletteKey].splice(index, 1);
+                            buildColorPaletteVectors();
+                            populatePaletteEditor(paletteKey);
+                        };
+                        colorWrapper.appendChild(removeBtn);
+                    }
+                    paletteEditor.appendChild(colorWrapper);
+                });
+                addColorStopBtn.style.display = 'block';
+            }
+            colorPaletteSelect.addEventListener('change', (e) => {
+                const paletteKey = e.target.value;
+                if (paletteKey !== 'custom' && PALETTE_PRESETS[paletteKey]) {
+                    editablePalettes[paletteKey] = [...PALETTE_PRESETS[paletteKey]];
+                }
+                buildColorPaletteVectors();
+                populatePaletteEditor(paletteKey);
+            });
+            addColorStopBtn.addEventListener('click', () => {
+                const currentKey = colorPaletteSelect.value;
+                editablePalettes[currentKey].push('#ffffff');
+                buildColorPaletteVectors();
+                populatePaletteEditor(currentKey);
+            });
+            buildColorPaletteVectors();
+            populatePaletteEditor(colorPaletteSelect.value);
+
+            light1ISlider.addEventListener('input', (e) => light1.intensity = parseFloat(e.target.value));
+            light2ISlider.addEventListener('input', (e) => light2.intensity = parseFloat(e.target.value));
+            
+            gimbalYSlider.addEventListener('input', (e) => lightGimbal.rotation.y = THREE.MathUtils.degToRad(parseFloat(e.target.value)));
+            gimbalXSlider.addEventListener('input', (e) => lightGimbal.rotation.x = THREE.MathUtils.degToRad(parseFloat(e.target.value)));
+
+            function updateLightUI() {
+                light1ISlider.value = light1.intensity;
+                light2ISlider.value = light2.intensity;
+                gimbalYSlider.value = THREE.MathUtils.radToDeg(lightGimbal.rotation.y);
+                gimbalXSlider.value = THREE.MathUtils.radToDeg(lightGimbal.rotation.x);
+            }
+
+            const presets = {
+                default:  () => { light1.intensity = 1.5; light2.intensity = 0.5; lightGimbal.rotation.set(THREE.MathUtils.degToRad(45), THREE.MathUtils.degToRad(45), 0); },
+                studio:   () => { light1.intensity = 2.0; light2.intensity = 1.0; lightGimbal.rotation.set(THREE.MathUtils.degToRad(25), THREE.MathUtils.degToRad(-30), 0); },
+                dramatic: () => { light1.intensity = 2.5; light2.intensity = 0.2; lightGimbal.rotation.set(THREE.MathUtils.degToRad(-75), THREE.MathUtils.degToRad(10), 0); },
+                sunset:   () => { light1.intensity = 2.0; light1.color.set('#ff8c00'); light2.intensity = 1.5; light2.color.set('#4682b4'); lightGimbal.rotation.set(THREE.MathUtils.degToRad(10), THREE.MathUtils.degToRad(90), 0); },
+                rimlight: () => { light1.intensity = 0.1; light2.intensity = 2.5; lightGimbal.rotation.set(THREE.MathUtils.degToRad(15), THREE.MathUtils.degToRad(0), 0); },
+                topdown:  () => { light1.intensity = 2.0; light2.intensity = 0.8; lightGimbal.rotation.set(THREE.MathUtils.degToRad(90), THREE.MathUtils.degToRad(0), 0); },
+                cyberpunk:() => { light1.intensity = 2.5; light1.color.set('#ff00ff'); light2.intensity = 2.5; light2.color.set('#00ffff'); lightGimbal.rotation.set(THREE.MathUtils.degToRad(30), THREE.MathUtils.degToRad(-100), 0); },
+                split:    () => { light1.intensity = 1.8; light2.intensity = 1.8; lightGimbal.rotation.set(THREE.MathUtils.degToRad(0), THREE.MathUtils.degToRad(90), 0); }
+            };
+
+            const applyPreset = (presetFn) => {
+                light1.color.set('#ffffff');
+                light2.color.set('#88ddff');
+                presetFn();
+                updateLightUI();
+            };
+            
+            presetDefaultBtn.addEventListener('click', () => applyPreset(presets.default));
+            presetStudioBtn.addEventListener('click', () => applyPreset(presets.studio));
+            presetDramaticBtn.addEventListener('click', () => applyPreset(presets.dramatic));
+            presetRimlightBtn.addEventListener('click', () => applyPreset(presets.rimlight));
+            presetTopdownBtn.addEventListener('click', () => applyPreset(presets.topdown));
+            presetCyberpunkBtn.addEventListener('click', () => applyPreset(presets.cyberpunk));
+            presetSplitBtn.addEventListener('click', () => applyPreset(presets.split));
+            
+            presetSunsetBtn.addEventListener('click', () => { presets.sunset(); updateLightUI(); });
+
+            presets.default(); 
+            updateLightUI();
+
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    try { processLoadedObject(objLoader.parse(ev.target.result)); }
+                    catch (error) { console.error("Error parsing OBJ file:", error); }
+                };
+                reader.readAsText(file);
+            });
+            
+            // Copy to clipboard functionality
+            copyAsciiBtn.addEventListener('click', () => {
+                // Use `document.execCommand('copy')` for better iframe compatibility
+                const textarea = document.createElement('textarea');
+                textarea.value = currentAsciiString;
+                textarea.style.position = 'fixed'; // Prevent scrolling to bottom of page in MS Edge.
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    const originalText = copyAsciiBtn.textContent;
+                    copyAsciiBtn.textContent = 'Copied!';
+                    copyAsciiBtn.classList.add('bg-green-600', 'hover:bg-green-600');
+                    copyAsciiBtn.classList.remove('bg-sky-600', 'hover:bg-sky-700');
+                    setTimeout(() => {
+                        copyAsciiBtn.textContent = originalText;
+                        copyAsciiBtn.classList.remove('bg-green-600', 'hover:bg-green-600');
+                        copyAsciiBtn.classList.add('bg-sky-600', 'hover:bg-sky-700');
+                    }, 2000);
+                } catch (err) {
+                     console.error('Failed to copy ASCII art:', err);
+                }
+                document.body.removeChild(textarea);
+            });
+        }
+        
+        // --- HELPER FUNCTIONS ---
+        function createDefaultObject() {
+            const geometry = new THREE.TorusKnotGeometry(2, 0.6, 128, 24);
+            const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.3 });
+            const defaultObject = new THREE.Mesh(geometry, material);
+            const group = new THREE.Group();
+            group.add(defaultObject);
+            processLoadedObject(group);
+        }
+
+        function processLoadedObject(object) {
+            if (currentObject) scene.remove(currentObject);
+            object.traverse((child) => {
+                if (child.isMesh) {
+                    child.material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.1 });
+                }
+            });
+            const box = new THREE.Box3().setFromObject(object);
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z);
+            const scale = 5 / maxDim;
+            object.position.sub(center);
+            object.scale.setScalar(scale);
+            scene.add(object);
+            currentObject = object;
+        }
+
+        // --- ASCII Rendering Logic ---
+        function renderAscii() {
+            const { width, height } = asciiRenderTarget;
+            if (!width || !height ) return;
+
+            const pixelBuffer = new Uint8Array(width * height * 4);
+            renderer.readRenderTargetPixels(asciiRenderTarget, 0, 0, width, height, pixelBuffer);
+
+            const ramp = asciiRampInput.value || " ", rampLen = ramp.length;
+            const inverted = asciiInvertCheckbox.checked;
+            const paletteKey = colorPaletteSelect.value;
+            
+            asciiCtx.clearRect(0, 0, asciiCanvas.width, asciiCanvas.height);
+            asciiCtx.fillStyle = '#0c0a09';
+            asciiCtx.fillRect(0, 0, asciiCanvas.width, asciiCanvas.height);
+            
+            asciiCtx.font = `${resolutionSlider.value}px 'Roboto Mono', monospace`;
+            asciiCtx.textBaseline = 'top';
+
+            let outputLines = [];
+            let minX = width, minY = height, maxX = -1, maxY = -1;
+            let hasContent = false;
+
+            for (let y = 0; y < height; y++) {
+                let line = '';
+                for (let x = 0; x < width; x++) {
+                    const i = ((height - 1 - y) * width + x) * 4;
+                    const r = pixelBuffer[i], g = pixelBuffer[i+1], b = pixelBuffer[i+2];
+                    const brightness = (0.2126*r + 0.7152*g + 0.0722*b)/255;
+                    const finalBrightness = inverted ? 1.0 - brightness : brightness;
+                    
+                    let char = ' ';
+
+                    // Always use the original brightness to determine the object's bounds.
+                    if (brightness >= 0.05) {
+                        hasContent = true;
+                        minX = Math.min(minX, x);
+                        maxX = Math.max(maxX, x);
+                        minY = Math.min(minY, y);
+                        maxY = Math.max(maxY, y);
+                    }
+                    
+                    // Use final (potentially inverted) brightness for character selection and drawing.
+                    if (finalBrightness >= 0.05) {
+                        const rampIndex = Math.min(rampLen - 1, Math.floor(finalBrightness * rampLen));
+                        char = ramp[rampIndex];
+                        const color = getColorFromGradient(finalBrightness, paletteKey);
+                        asciiCtx.fillStyle = color;
+                        asciiCtx.fillText(char, x * charSize.w, y * charSize.h);
+                    }
+                    line += char;
+                }
+                outputLines.push(line);
+            }
+            
+            if (hasContent) {
+                let trimmedLines = [];
+                for (let i = minY; i <= maxY; i++) {
+                    trimmedLines.push(outputLines[i].substring(minX, maxX + 1));
+                }
+                currentAsciiString = trimmedLines.join('\n');
+            } else {
+                currentAsciiString = '';
+            }
+        }
+
+        function measureCharSize() {
+            const size = resolutionSlider.value;
+            asciiCtx.font = `${size}px 'Roboto Mono', monospace`;
+            const metrics = asciiCtx.measureText('M');
+            const height = metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent;
+            return { w: metrics.width, h: height > 0 ? height : size };
+        }
+        
+        function getColorFromGradient(brightness, paletteKey) {
+            const rgbPalette = paletteVectors[paletteKey];
+            if (!rgbPalette || rgbPalette.length === 0) return 'rgb(255,255,255)';
+            if (rgbPalette.length === 1) return `rgb(${rgbPalette[0].r},${rgbPalette[0].g},${rgbPalette[0].b})`;
+
+            const position = brightness * (rgbPalette.length - 1);
+            const startIndex = Math.max(0, Math.min(rgbPalette.length - 2, Math.floor(position)));
+            const endIndex = startIndex + 1;
+            const factor = position - startIndex;
+
+            const startColor = rgbPalette[startIndex];
+            const endColor = rgbPalette[endIndex];
+
+            const r = Math.round(startColor.r * (1 - factor) + endColor.r * factor);
+            const g = Math.round(startColor.g * (1 - factor) + endColor.g * factor);
+            const b = Math.round(startColor.b * (1 - factor) + endColor.b * factor);
+
+            return `rgb(${r},${g},${b})`;
+        }
+
+        // --- STARTUP ---
+        window.addEventListener('resize', onWindowResize);
+        init();
+
+    </script>
+</body>
+</html>
